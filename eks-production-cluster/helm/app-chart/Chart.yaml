@@ -1,0 +1,12 @@
+apiVersion: v2
+name: app-chart
+description: Production-ready sample Nginx application chart for EKS
+type: application
+version: 0.1.0
+appVersion: "1.27.0"
+keywords:
+  - nginx
+  - eks
+  - helm
+maintainers:
+  - name: platform-team

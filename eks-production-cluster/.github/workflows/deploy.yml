@@ -1,0 +1,55 @@
+name: Helm Deploy
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
+  EKS_CLUSTER_NAME: ${{ vars.EKS_CLUSTER_NAME || 'eks-production-cluster-dev' }}
+  APP_NAMESPACE: app
+  IMAGE_REPOSITORY: ${{ vars.IMAGE_REPOSITORY || 'nginx' }}
+
+jobs:
+  deploy:
+    name: Deploy image tag
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_TO_ASSUME }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Setup Helm
+        uses: azure/setup-helm@v4
+        with:
+          version: v3.15.2
+
+      - name: Configure kubeconfig
+        run: aws eks update-kubeconfig --region "${AWS_REGION}" --name "${EKS_CLUSTER_NAME}"
+
+      - name: Ensure namespaces
+        run: kubectl apply -f k8s/namespaces/
+
+      - name: Deploy app chart
+        run: |
+          helm upgrade --install app-chart ./helm/app-chart \
+            --namespace "${APP_NAMESPACE}" \
+            --create-namespace \
+            --set image.repository="${IMAGE_REPOSITORY}" \
+            --set image.tag="${GITHUB_REF_NAME}"
+
+      - name: Apply autoscaling and ingress
+        run: |
+          kubectl apply -f k8s/hpa/app-hpa.yaml
+          kubectl apply -f k8s/ingress/app-alb.yaml

@@ -1,0 +1,9 @@
+The application has been deployed.
+
+Release: {{ .Release.Name }}
+Namespace: {{ .Release.Namespace }}
+Service: {{ include "app-chart.fullname" . }}:{{ .Values.service.port }}
+
+To test from inside the cluster:
+  kubectl run curl --rm -it --image=curlimages/curl --restart=Never -- \
+    curl http://{{ include "app-chart.fullname" . }}.{{ .Release.Namespace }}.svc.cluster.local{{ .Values.nginx.healthPath }}
